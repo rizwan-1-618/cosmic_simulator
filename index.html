@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+		<title>SolarSystem</title>
+		<style>
+			html, body {
+    margin: 0;
+    padding: 0;
+    background-color: #050505; /* Deep space background for the page */
+    color: #ffffff;
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    overflow-x: hidden;
+}
+
+/* --- Website Layout --- */
+nav {
+    background-color: #111111;
+    padding: 15px 30px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #333333;
+}
+
+nav h1 {
+    margin: 0;
+    font-size: 22px;
+    letter-spacing: 2px;
+}
+
+nav ul {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    gap: 30px;
+}
+
+nav a {
+    color: #aaaaaa;
+    text-decoration: none;
+    font-weight: bold;
+    transition: color 0.2s;
+}
+
+nav a:hover {
+    color: #ffffff;
+}
+
+#info-section {
+    max-width: 900px;
+    margin: 10px auto; /* Reduced the top/bottom margin */
+    padding: 0 20px;
+    line-height: 1.4;
+    font-size: 13px;
+}
+
+#info-section h2 {
+    color: #0088ff; /* Matches the Godot progress bar color you liked */
+}
+
+/* --- Godot Canvas Container --- */
+#game-container {
+    width: 100%;
+    height: 80vh; /* Increased to make the simulation much taller */
+    background-color: #000000;
+    border-bottom: 1px solid #333333;
+}
+
+#canvas {
+    display: block;
+    width: 100% !important;
+    height: 100% !important;
+}
+
+#canvas:focus {
+    outline: none;
+}
+
+/* --- Hide Default Godot Loading Screen --- */
+#status, #status-splash, #status-progress, #status-notice {
+    display: none !important;
+}
+		</style>
+		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
+	</head>
+	<body>
+		<nav>
+            <h1>COSMIC SIMULATOR</h1>
+            <ul>
+                <li><a href="#game-container">Simulation</a></li>
+                <li><a href="#info-section">About</a></li>
+                <li><a href="#">GitHub</a></li>
+            </ul>
+        </nav>
+
+        <div id="game-container">
+            <canvas id="canvas">
+                Your browser does not support the canvas tag.
+            </canvas>
+        </div>
+
+        <div id="status" style="display: none;">
+            <img id="status-splash" src="index.png" alt="">
+            <progress id="status-progress"></progress>
+            <div id="status-notice"></div>
+        </div>
+
+        <section id="info-section">
+            <h2>Orbital Mechanics & Gravity</h2>
+            <p>This interactive physics simulation demonstrates the N-body problem and gravitational attraction. The central star remains stationary while multiple celestial bodies orbit it based on their mass, velocity, and distance.</p>
+            
+            <h3>Controls</h3>
+            <ul>
+                <li><strong>Left Click + Drag:</strong> Rotate the camera around the solar system.</li>
+                <li><strong>Scroll Wheel:</strong> Zoom in and out.</li>
+            </ul>
+        </section>
+
+        <script src="index.js"></script>
+		<script>
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":0,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":17276,"index.wasm":38057390},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_THREADS_ENABLED = false;
+const engine = new Engine(GODOT_CONFIG);
+const canvas = document.getElementById('canvas');
+const container = document.getElementById('game-container');
+function updateCanvasResolution() {
+    canvas.width = container.clientWidth * window.devicePixelRatio;
+    canvas.height = container.clientHeight * window.devicePixelRatio;
+}
+window.addEventListener('resize', updateCanvasResolution);
+updateCanvasResolution();
+
+(function () {
+	const statusOverlay = document.getElementById('status');
+	const statusProgress = document.getElementById('status-progress');
+	const statusNotice = document.getElementById('status-notice');
+
+	let initializing = true;
+	let statusMode = '';
+
+	function setStatusMode(mode) {
+		if (statusMode === mode || !initializing) {
+			return;
+		}
+		if (mode === 'hidden') {
+			statusOverlay.remove();
+			initializing = false;
+			return;
+		}
+		statusOverlay.style.visibility = 'visible';
+		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
+		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
+		statusMode = mode;
+	}
+
+	function setStatusNotice(text) {
+		while (statusNotice.lastChild) {
+			statusNotice.removeChild(statusNotice.lastChild);
+		}
+		const lines = text.split('\n');
+		lines.forEach((line) => {
+			statusNotice.appendChild(document.createTextNode(line));
+			statusNotice.appendChild(document.createElement('br'));
+		});
+	}
+
+	function displayFailureNotice(err) {
+		console.error(err);
+		if (err instanceof Error) {
+			setStatusNotice(err.message);
+		} else if (typeof err === 'string') {
+			setStatusNotice(err);
+		} else {
+			setStatusNotice('An unknown error occurred.');
+		}
+		setStatusMode('notice');
+		initializing = false;
+	}
+
+	const missing = Engine.getMissingFeatures({
+		threads: GODOT_THREADS_ENABLED,
+	});
+
+	if (missing.length !== 0) {
+		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
+			let serviceWorkerRegistrationPromise;
+			try {
+				serviceWorkerRegistrationPromise = navigator.serviceWorker.getRegistration();
+			} catch (err) {
+				serviceWorkerRegistrationPromise = Promise.reject(new Error('Service worker registration failed.'));
+			}
+			// There's a chance that installing the service worker would fix the issue
+			Promise.race([
+				serviceWorkerRegistrationPromise.then((registration) => {
+					if (registration != null) {
+						return Promise.reject(new Error('Service worker already exists.'));
+					}
+					return registration;
+				}).then(() => engine.installServiceWorker()),
+				// For some reason, `getRegistration()` can stall
+				new Promise((resolve) => {
+					setTimeout(() => resolve(), 2000);
+				}),
+			]).then(() => {
+				// Reload if there was no error.
+				window.location.reload();
+			}).catch((err) => {
+				console.error('Error while registering service worker:', err);
+			});
+		} else {
+			// Display the message as usual
+			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
+			displayFailureNotice(missingMsg + missing.join('\n'));
+		}
+	} else {
+		setStatusMode('progress');
+		engine.startGame({
+			'onProgress': function (current, total) {
+				if (current > 0 && total > 0) {
+					statusProgress.value = current;
+					statusProgress.max = total;
+				} else {
+					statusProgress.removeAttribute('value');
+					statusProgress.removeAttribute('max');
+				}
+			},
+		}).then(() => {
+			setStatusMode('hidden');
+		}, displayFailureNotice);
+	}
+}());
+		</script>
+	</body>
+</html>
+
